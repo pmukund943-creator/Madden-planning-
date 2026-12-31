@@ -1,4 +1,4 @@
-const CACHE_NAME = "aytb-maaden-pwa-v10-15";
+const CACHE_NAME = "aytb-maaden-pwa-v10-16";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -26,11 +26,10 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  // Only handle same-origin app shell requests; let Firebase / Drive / WA bypass directly
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: "no-store" })
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();
