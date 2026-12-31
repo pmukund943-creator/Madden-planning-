@@ -1,8 +1,8 @@
 {
   "name": "AYTB Maaden Planning",
   "short_name": "AYTB Plan",
-  "description": "AYTB Maaden Manpower Planning & Attendance App (V10.15 PWA)",
-  "start_url": "./",
+  "description": "AYTB Maaden Manpower Planning & Attendance App (V10.16 PWA)",
+  "start_url": "./?v=1016",
   "scope": "./",
   "display": "standalone",
   "background_color": "#070d18",
