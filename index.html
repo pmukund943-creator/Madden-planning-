@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>AYTB MAADEN PLANNING — V10.14 (4-Layer Backup)</title>
+<title>AYTB MAADEN PLANNING — V10.15 PWA</title>
 <style>
 
 :root {
@@ -469,6 +469,13 @@ html, body {
 }
 
 </style>
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
+<meta name="theme-color" content="#0b1628" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="AYTB Plan" />
 </head>
 <body>
 <div id="welcomeScreen">
@@ -681,7 +688,8 @@ function showWelcome() {
   try { sessionStorage.removeItem("AYTB_SESSION_ACTIVE"); } catch (e) {}
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   mirrorStateToSessionAndName();
-  document.getElementById("welcomeScreen").style.display = "flex";
+  const ws = document.getElementById("welcomeScreen");
+  if (ws) ws.style.display = "flex";
 }
 
 function toggleAppMode() {
@@ -2553,6 +2561,11 @@ function cleanFirebaseKeys(x) {
 }
 
 async function pushFirebaseSync() {
+  const guard = canSafelyPushState(state, state.activeDate);
+  if (!guard.ok) {
+    const go = confirm("WARNING: " + guard.reason + "\nPhir bhi Firebase par push karna chahte ho?");
+    if (!go) return;
+  }
   const base = normalizeFirebaseUrl(state.firebaseUrl);
   if (!base || !/^https:\/\/.+\.(firebaseio\.com|firebasedatabase\.app)$/i.test(base)) {
     alert("Galat Firebase URL hai. Console link ke bajaye base RTDB URL daalein (e.g. https://aytb-maaden-planner-default-rtdb.firebaseio.com).");
@@ -2973,7 +2986,10 @@ function renderExport(root) {
       <button class="btn btn-ghost btn-sm" onclick="migrateLegacyV1()">Migrate V1</button>
     </div>
     <textarea id="jsonRestoreArea" rows="4" style="width:100%;margin-top:8px" placeholder="Paste JSON backup here to restore..."></textarea>
-    <div class="row-flex" style="margin-top:6px"><button class="btn btn-ghost btn-sm" onclick="restoreJSON()">Restore JSON (Paste)</button><label class="btn btn-green btn-sm" style="cursor:pointer">Restore .json File (Safe)<input type="file" accept=".json,application/json" style="display:none" onchange="restoreFromFileInput(this.files)" /></label></div>
+    <div class="row-flex" style="margin-top:6px">
+      <button class="btn btn-ghost btn-sm" onclick="restoreJSON()">Restore JSON (Paste)</button>
+      <label class="btn btn-green btn-sm" style="cursor:pointer">Restore .json File (Safe)<input type="file" accept=".json,application/json" style="display:none" onchange="restoreFromFileInput(this.files)" /></label>
+    </div>
   </div></div>`;
 }
 
@@ -3038,6 +3054,13 @@ function buildStandaloneReportDoc(title, innerHtml) {
 </head>
 <body>
   ${innerHtml}
+<script>
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
 </body>
 </html>`;
 }
@@ -3118,6 +3141,7 @@ function downloadCSV() {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `maaden_${state.activeDate}.csv`; a.click();
 }
 
+// === V10.14: 4-LAYER PERMANENT BACKUP & OVERWRITE GUARD ===
 function unwrapBackupData(rawText) {
   const txt = String(rawText || "").trim();
   if (!txt) return { ok: false, error: "Empty backup text" };
@@ -3125,32 +3149,44 @@ function unwrapBackupData(rawText) {
   try {
     const parsed = JSON.parse(cleaned);
     const payload = (parsed && parsed.payload && Array.isArray(parsed.payload.workers)) ? parsed.payload : parsed;
-    if (payload && Array.isArray(payload.workers)) return { ok: true, kind: "json", data: payload };
+    if (payload && Array.isArray(payload.workers)) {
+      return { ok: true, kind: "json", data: payload };
+    }
     return { ok: false, error: "JSON missing workers array" };
   } catch (err) {
     return { ok: false, error: "Invalid JSON: " + err.message };
   }
 }
+
 function canSafelyPushState(st, activeDate) {
   const workerCount = Array.isArray(st?.workers) ? st.workers.length : 0;
-  let markedCount = 0;
+  const dateMatrix = {};
   if (st && st.matrix) {
     Object.keys(st.matrix).forEach(wid => {
       const v = st.matrix[wid] && st.matrix[wid][activeDate];
-      if (v && v !== "-") markedCount++;
+      if (v && v !== "-") dateMatrix[wid] = v;
     });
   }
-  if (workerCount < 20) return { ok: false, reason: "Worker count too low (" + workerCount + "). Push blocked." };
-  if (markedCount === 0) return { ok: false, reason: "Matrix for " + activeDate + " is blank. Push blocked." };
+  const markedCount = Object.keys(dateMatrix).length;
+  if (workerCount < 20) {
+    return { ok: false, reason: "Worker count too low (" + workerCount + "). Push blocked." };
+  }
+  if (markedCount === 0) {
+    return { ok: false, reason: "Matrix for " + activeDate + " is blank. Push blocked." };
+  }
   return { ok: true, markedCount };
 }
+
 function restoreFromFileInput(files) {
   if (!files || !files.length) return;
   const file = files[0];
   const reader = new FileReader();
   reader.onload = e => {
     const res = unwrapBackupData(e.target.result);
-    if (!res.ok) { alert("File restore failed: " + res.error); return; }
+    if (!res.ok) {
+      alert("File restore failed: " + res.error);
+      return;
+    }
     state = Object.assign(defaultState(), res.data);
     try { sessionStorage.setItem("AYTB_SESSION_ACTIVE", "1"); } catch (err) {}
     state.welcomeEntered = true;
@@ -3160,9 +3196,18 @@ function restoreFromFileInput(files) {
   };
   reader.readAsText(file);
 }
+// === END V10.14 PATCH ===
 
 function restoreJSON() {
-  try { state = Object.assign(defaultState(), JSON.parse(document.getElementById("jsonRestoreArea").value)); saveState("Restored"); render(); } catch { alert("Invalid JSON"); }
+  const raw = (document.getElementById("jsonRestoreArea")?.value || "").trim();
+  const res = unwrapBackupData(raw);
+  if (!res.ok) { alert(res.error); return; }
+  state = Object.assign(defaultState(), res.data);
+  try { sessionStorage.setItem("AYTB_SESSION_ACTIVE", "1"); } catch (e) {}
+  state.welcomeEntered = true;
+  saveState("Restored");
+  render();
+  alert("JSON Restored successfully (" + state.workers.length + " workers).");
 }
 function addProofPhotos(files) {
   if (!files || !files.length) return;
@@ -3181,8 +3226,13 @@ function addProofPhotos(files) {
   let sessionActive = false;
   try { sessionActive = sessionStorage.getItem("AYTB_SESSION_ACTIVE") === "1"; } catch (e) {}
   const ws = document.getElementById("welcomeScreen");
-  if (sessionActive) { state.welcomeEntered = true; if (ws) ws.style.display = "none"; }
-  else { state.welcomeEntered = false; if (ws) ws.style.display = "flex"; }
+  if (sessionActive) {
+    state.welcomeEntered = true;
+    if (ws) ws.style.display = "none";
+  } else {
+    state.welcomeEntered = false;
+    if (ws) ws.style.display = "flex";
+  }
 })();
 updateClocks();
 render();
