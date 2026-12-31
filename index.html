@@ -1,6 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+window.__AYTB_ERR__ = "";
+window.addEventListener("error", function(ev) {
+  var msg = (ev && (ev.message || (ev.error && ev.error.message))) || "Script error";
+  window.__AYTB_ERR__ = msg;
+  var clk = document.getElementById("welcomeClock");
+  if (clk && clk.textContent.indexOf("Loading") !== -1) {
+    clk.innerHTML = '<span style="color:#fca5a5">Init notice: ' + String(msg).replace(/</g,"&lt;") + '</span>';
+  }
+});
+  </script>
+  
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>AYTB MAADEN PLANNING — V10.15 PWA</title>
