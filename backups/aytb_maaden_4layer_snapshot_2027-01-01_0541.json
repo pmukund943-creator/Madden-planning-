@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "v10-16",
+  "sourceVersion": "v-14",
+  "exportedAt": "2027-01-01T05:41:00+03:00",
+  "repo": "pmukund943-creator/Madden-planning-",
+  "storageKey": "AYTB_MAADEN_GOLD_PLANNER_FULL_V2",
+  "otRule": {
+    "normalDayNight": 3.5,
+    "fridayDuty": 11.5,
+    "editableOverride": true
+  },
+  "layers": {
+    "layer1_local": "localStorage + sessionStorage + window.name mirror",
+    "layer2_json_snapshot": "backups/aytb_maaden_4layer_snapshot_2027-01-01_0541.json",
+    "layer3_cloud_sync": "Firebase RTDB + Google Drive Apps Script webhook (maaden_latest.json)",
+    "layer4_archive": "GitHub commits + dated ZIP archive"
+  },
+  "sampleEmployeeCheck": {
+    "badgeNumber": "47477",
+    "name": "Krishna Prasad Ojha",
+    "targetDate": "2027-01-01"
+  },
+  "seedWorkersCount": 76
+}
+
